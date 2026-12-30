@@ -28,8 +28,8 @@ use crate::dom::node_core::{NodeMember, NodeType};
 use crate::dom::node_ref::NodeRef;
 use crate::dom::queries::is_shadow_including_inclusive_descendant_of;
 use crate::dom::range::{
-    RangeCell, RangeException, RelativeBoundaryPointPosition, StartOrEnd, position_of_boundary_point,
-    range_boundary_points, set_is_composed_range_of_selection, start_and_end_after_setting,
+    RANGE_IS_ASSOCIATED_WITH_SELECTION, RangeCell, RangeException, RelativeBoundaryPointPosition, StartOrEnd,
+    position_of_boundary_point, range_boundary_points, start_and_end_after_setting,
 };
 use crate::dom::trace::WrappableMember;
 use crate::html::text_control::selected_text_of_active_text_control;
@@ -295,10 +295,15 @@ impl SelectionCore {
         });
     }
 
+    /// The range that holds what the user selected, where its start and end are in different trees.
+    pub(crate) fn composed_range(&self) -> Option<&RangeCell> {
+        range_of_member(&self.composed_range)
+    }
+
     /// Has the selection be what its range holds.
     pub(crate) fn forget_composed_range(&self) {
         if let Some(range) = range_of_member(&self.composed_range) {
-            set_is_composed_range_of_selection(range, false);
+            range.core().set_flag(RANGE_IS_ASSOCIATED_WITH_SELECTION, false);
             self.composed_range.clear();
         }
     }
@@ -386,7 +391,7 @@ impl SelectionCore {
             self.composed_range.set(composed_range.cast());
         }
         if let Some(composed_range) = range_of_member(&self.composed_range) {
-            set_is_composed_range_of_selection(composed_range, true);
+            composed_range.core().set_flag(RANGE_IS_ASSOCIATED_WITH_SELECTION, true);
         }
         self.focus_affinity.set(0);
         self.preferred_inline_coordinate.set(None);
