@@ -275,6 +275,12 @@ fn array_buffer_sharing_storage_with(
     preserve_growability: bool,
 ) -> Option<Gc<ArrayBuffer>> {
     assert!(source_buffer.is_shared_array_buffer());
+
+    // A SharedArrayBuffer only grows, so a record never has more bytes than its source buffer.
+    if byte_length > source_buffer.byte_length() {
+        return None;
+    }
+
     let fixed_byte_length = (!preserve_growability).then_some(byte_length);
     let data_block = source_buffer.with_data_block(|source_block| match &source_block.byte_buffer {
         // Flatten alias chains to the actual owner. Keep this buffer's byte length because the owner's
