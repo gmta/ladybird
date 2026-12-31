@@ -678,6 +678,14 @@ impl<'memory> Serializer<'_, '_, 'memory> {
 
     // https://html.spec.whatwg.org/multipage/structured-data.html#structuredserializeinternal
     pub(crate) fn serialize(&self, value: Value) -> WebIdlResult<()> {
+        // The empty value is an internal sentinel, not a language value, and has no serialized form.
+        if value.is_empty() {
+            return Err(Exception::dom(
+                "DataCloneError",
+                "Cannot serialize a value that is not a language value",
+            ));
+        }
+
         let vm = self.vm;
         if vm.did_reach_stack_space_limit() {
             return Err(call_stack_size_exceeded(vm));

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<script src="include.js"></script>
+<script>
+    test(() => {
+        const byte = value => String.fromCharCode(value);
+        const u32 = value => byte(value & 0xff) + byte((value >> 8) & 0xff) + byte((value >> 16) & 0xff) + byte(value >>> 24);
+
+        const keyLength = 0x10001;
+        const readAsLengthAndKey = byte(0) + "k".repeat(0x100);
+        const sharedArrayBufferRecordStart = byte(20) + byte(0) + u32(0) + byte(0);
+        const propertyName = byte(1) + u32("forged".length) + "forged";
+        const claimedByteLength =
+            keyLength - readAsLengthAndKey.length - sharedArrayBufferRecordStart.length - 4 - propertyName.length;
+        const keyReadAsRecords =
+            readAsLengthAndKey +
+            sharedArrayBufferRecordStart +
+            u32(claimedByteLength) +
+            byte(0).repeat(claimedByteLength) +
+            propertyName;
+
+        const small = new SharedArrayBuffer(8, { maxByteLength: 64 });
+
+        function readsSecondParameterTooEarly([first = second], second) {}
+
+        let object;
+        const iterator = {
+            [Symbol.iterator]() {
+                return this;
+            },
+            next() {
+                return { done: false };
+            },
+            return() {
+                object = { small, [keyReadAsRecords]: readsSecondParameterTooEarly.arguments[1] };
+                return {};
+            },
+        };
+        try {
+            readsSecondParameterTooEarly(iterator, "passed");
+        } catch {}
+
+        try {
+            const clone = structuredClone(object);
+            println(`clone has properties: ${Object.keys(clone).map(name => (name.length > 8 ? `<${name.length} characters>` : name))}`);
+            println(`byte length of clone.small: ${clone.small.byteLength}`);
+            if (clone.forged)
+                println(`byte length of clone.forged: ${clone.forged.byteLength}`);
+        } catch (error) {
+            println(`structuredClone() threw ${error.name}`);
+        }
+    });
+</script>
